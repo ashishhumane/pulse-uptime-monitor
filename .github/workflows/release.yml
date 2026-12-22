@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: bash deploy/test-release.sh
       - run: npm run build
       - run: npm run test:a11y -w frontend
       - run: npm run test:a11y -w frontend
@@ -57,10 +58,10 @@ jobs:
           stack up --no-build --pull never -d --wait --wait-timeout 420
           node deploy/check.mjs
       - name: Save tested images for release
-        if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release != 'check')) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         run: docker save pulse-local/backend:local pulse-local/migrate:local pulse-local/web:local | gzip -1 > "$RUNNER_TEMP/pulse-images.tar.gz"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release != 'check')) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:
           name: tested-images
           path: ${{ runner.temp }}/pulse-images.tar.gz
@@ -69,7 +70,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release != 'check')) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: read

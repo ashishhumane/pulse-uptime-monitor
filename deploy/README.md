@@ -35,15 +35,31 @@ Use `stack logs --tail 100 migrate api monitor notifications` for troubleshootin
 
 The workflow runs tests on pull requests and pushes to main or master. It builds images, applies migrations to an isolated database, creates a one-day self-signed localhost certificate, tests routing and health, and removes its temporary volumes. CI uses synthetic configuration and does not send mail. Local reproduction of the container smoke test uses the same commands in `.github/workflows/release.yml` and requires unused ports 80 and 443.
 
-Manual runs on the default branch support three choices.
+Pushes to the default branch publish the verified backend, migration and web images to GHCR. Pull requests only verify. Manual runs support check, publish and deploy. The optional manual SSH deploy path uses /opt/pulse and the production environment secrets DEPLOY_TARGET, DEPLOY_KEY and DEPLOY_KNOWN_HOSTS. Do not mix it with the timer on the same host.
 
-- **check** runs verification only.
-- **publish** uploads the tested images to GHCR with a unique tag for each run. Allow the repository workflow to write packages. The image prefix and tag are recorded in the workflow summary.
-- **deploy** publishes and deploys to the GitHub environment named `production`. Configure required reviewers and restrict that environment to your protected default branch. Set environment secrets `DEPLOY_TARGET` (user@host), `DEPLOY_KEY` (SSH private key) and `DEPLOY_KNOWN_HOSTS` (independently verified SSH host key entry). SSH uses port 22. No host credentials belong in the repository.
+## EC2 automatic deployment
 
-For automated deployment, provision `/opt/pulse` on the host, writable by the deploy user, with `.env.production` and `deploy/tls/` as above. Install Bash and Docker Compose and give the deploy user access to Docker. For private images, sign the host into GHCR with a read-only package credential. The release job copies the versioned Compose file and runs `deploy/release.sh` over SSH. The script loads secrets on the host, pulls the selected images, runs migrations, waits for services and checks worker health. It writes `active-release.env` only on success.
+The updater is specific to the public ashishhumane/pulse-uptime-monitor repository and its main branch. Protect main and restrict package writes to trusted publishers. Code merged there can control the production host. The Ubuntu user needs passwordless sudo for Docker. Keep the checkout in ~/pulse with the original local images, production environment and TLS directory. Take and verify a database backup before enabling updates.
+
+For private GHCR images, run `sudo docker login ghcr.io -u YOUR_GITHUB_USERNAME` and enter a classic GitHub token with read:packages only at the password prompt. Docker stores credentials under root. Never put a token in Git. Public packages need no login.
+
+```sh
+cd ~/pulse
+git pull --ff-only
+bash deploy/enable-updates.sh
+sudo systemctl status pulse-update.timer
+sudo journalctl -u pulse-update.service -n 30 --no-pager
+cat .pulse-releases/active
+```
+
+Every five minutes EC2 checks the main commit and its successful push workflow. GitHub reports publication, while the EC2 journal reports actual deployment. The updater downloads the exact Compose file, pulls the tested images, runs migrations and checks application health. It leaves the checkout unchanged. To update the updater itself, pull reviewed changes and rerun the installer. Use the active release files for manual Compose commands to avoid accidentally reverting to local images.
+
+```sh
+dir=.pulse-releases
+tag=$(cat "$dir/active")
+sudo docker compose --project-directory "$PWD" --env-file .env.production --env-file "$dir/$tag.env" -f "$dir/$tag.yaml" ps -a
+```
 
 ## Recovery
 
-This is a single-host deployment and can interrupt service. A failed release can leave some new containers running. Check Compose status and migration logs before retrying. Keep the last good tag and its versioned Compose file. If the migrated schema remains compatible, rerun the release script with the previous prefix and tag. If incompatible, restore from a verified backup as part of a coordinated database recovery. The script does not automatically reverse database migrations.
-
+Stop polling with `sudo systemctl disable --now pulse-update.timer`. Check the service journal for any in-flight update. Failed pulls leave the existing stack running. Failed startup or health checks trigger an attempt to restore the previous app images without rerunning migrations. The failed tag is blocked from automatic retries. Push a fix or rerun the entire workflow for a fresh tag. The host retains the initial local images and the previous successful release. This single-host deployment can interrupt service. Use backward-compatible migrations. If rollback fails, check database and container logs and restore from a verified backup if needed. No database changes are automatically reversed.

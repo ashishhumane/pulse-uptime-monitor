@@ -11,3 +11,4 @@ dist/
 /.release-test/
 *.pem
 *.key
+/.pulse-releases/
