@@ -7,7 +7,12 @@ server {
     listen 80;
     server_name ${DOMAIN};
     if ($host != "${DOMAIN}") { return 421; }
-    return 308 https://${DOMAIN}$request_uri;
+    location ~ ^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$ {
+        root /etc/pulse/tls/acme;
+        default_type text/plain;
+        disable_symlinks on;
+    }
+    location / { return 308 https://${DOMAIN}$request_uri; }
 }
 
 server {
