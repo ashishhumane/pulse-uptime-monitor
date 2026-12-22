@@ -52,6 +52,7 @@ jobs:
         run: |
           stack() { docker compose -p pulse-ci --env-file .release-test/settings -f compose.production.yaml "$@"; }
           trap 'stack down -v' EXIT
+          stack pull mysql redis
           stack build api migrate web
           stack up --no-build --pull never -d --wait --wait-timeout 420
           node deploy/check.mjs
