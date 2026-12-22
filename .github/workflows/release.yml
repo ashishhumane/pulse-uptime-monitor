@@ -1,0 +1,125 @@
+name: Pulse checks and release
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release action after checks
+        type: choice
+        options: [check, publish, deploy]
+        default: check
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:a11y -w frontend
+      - run: npm run test:a11y -w frontend
+        env:
+          PULSE_DARK: "1"
+      - name: Prepare isolated configuration
+        run: |
+          umask 077
+          mkdir -p .release-test/tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout .release-test/tls/privkey.pem -out .release-test/tls/fullchain.pem
+          {
+            echo DOMAIN=localhost
+            echo BIND_IP=127.0.0.1
+            echo TLS_DIR=./.release-test/tls
+            echo SMTP_HOST=mail.invalid
+            echo SMTP_FROM=notify@example.test
+            for key in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD REDIS_PASSWORD OTP_SECRET; do
+              echo "$key=$(openssl rand -hex 32)"
+            done
+          } > .release-test/settings
+      - name: Build and test production images
+        run: |
+          stack() { docker compose -p pulse-ci --env-file .release-test/settings -f compose.production.yaml "$@"; }
+          trap 'stack down -v' EXIT
+          stack build api migrate web
+          stack up --no-build --pull never -d --wait --wait-timeout 420
+          node deploy/check.mjs
+      - name: Save tested images for release
+        if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: docker save pulse-local/backend:local pulse-local/migrate:local pulse-local/web:local | gzip -1 > "$RUNNER_TEMP/pulse-images.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}/pulse-images.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.release != 'check' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.push.outputs.prefix }}
+      tag: ${{ steps.push.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-images
+      - id: push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i pulse-images.tar.gz
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          for name in backend migrate web; do
+            docker tag "pulse-local/$name:local" "$prefix/$name:$tag"
+            docker push "$prefix/$name:$tag"
+          done
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Published $prefix with tag $tag" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    if: inputs.release == 'deploy'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: pulse-production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy tested release
+        env:
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          PREFIX: ${{ needs.publish.outputs.prefix }}
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/pulse
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          [[ "$DEPLOY_TARGET" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9.-]+$ ]]
+          opts=(-i ~/.ssh/pulse -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          scp "${opts[@]}" compose.production.yaml "$DEPLOY_TARGET:/opt/pulse/compose-$TAG.yaml"
+          ssh "${opts[@]}" "$DEPLOY_TARGET" "bash -s -- '$PREFIX' '$TAG'" < deploy/release.sh

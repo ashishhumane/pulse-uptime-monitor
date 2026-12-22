@@ -1,0 +1,443 @@
+.workspace h2,
+.publicStatus h2,
+.reportActions a,
+.healthBanner,
+.identity,
+.confirmation form,
+.pages article > b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace h2 svg,
+.pages article > b svg,
+.publicStatus h2 svg {
+  color: var(--positive);
+}
+.workspace article {
+  padding: 24px;
+}
+.workspace article > h2,
+.workspace article > .line:first-child,
+.publicStatus h2 {
+  margin-bottom: 18px;
+}
+.workspace p,
+.workspace .record,
+.publicStatus small,
+.workspace .empty {
+  color: var(--sub);
+  font-size: 13px;
+}
+.workspace .record b,
+.compact b {
+  color: var(--ink);
+}
+.workspace .record,
+.publicStatus .record {
+  padding: 16px 0;
+}
+.workspace .record:last-child,
+.publicStatus .record:last-child {
+  padding-bottom: 0;
+}
+.workspace form button.primary {
+  justify-self: start;
+}
+.workspace input,
+.workspace select,
+.workspace textarea {
+  font-weight: 450;
+  max-width: 100%;
+  font-family: inherit;
+}
+.workspace input[type="color"] {
+  padding: 3px;
+  width: 74px;
+  height: 38px;
+}
+.workspace input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.workspace .pair > article {
+  margin-bottom: 0;
+}
+.workspace > .pair {
+  margin-bottom: 18px;
+}
+.workspace details {
+  margin-top: 16px;
+  background: var(--base);
+  border: 1px solid var(--edge);
+  padding: 14px 18px;
+}
+.workspace summary {
+  color: var(--positive);
+}
+.workspace .empty.compact {
+  min-height: 145px;
+  gap: 8px;
+}
+.identity {
+  padding: 20px 0;
+  margin-bottom: 20px;
+  border-block: 1px solid var(--edge);
+  font-weight: 600;
+}
+.identity small {
+  font-weight: 400;
+  margin: 1px 0;
+}
+.identity .avatar {
+  height: 42px;
+  width: 42px;
+}
+.account .record small {
+  max-width: 74ch;
+}
+.account .record button,
+.pages article.line button:last-child {
+  color: var(--danger);
+}
+.snapshot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.snapshot > div {
+  border-radius: 11px;
+  padding: 16px;
+  background: var(--base);
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 500;
+}
+.snapshot strong {
+  font-size: 24px;
+  margin-top: 6px;
+  letter-spacing: -0.7px;
+}
+.snapshot svg {
+  float: right;
+  color: var(--positive);
+}
+.incidents > .segments {
+  margin: 0 0 16px;
+}
+.incidents .notes {
+  padding: 0 16px;
+  border-color: var(--edge);
+}
+.notes p {
+  position: relative;
+}
+.notes p:before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--plot);
+}
+.deliveries strong {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.deliveries .pair article {
+  display: flex;
+  flex-direction: column;
+}
+.deliveries .pair p {
+  margin: 0 0 16px;
+}
+.deliveries form {
+  margin-top: auto;
+  order: 3;
+}
+.deliveries form select {
+  flex: 1;
+  min-width: 110px;
+}
+.deliveries section .pill {
+  margin-left: auto;
+}
+.deliveries label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+}
+.pages .component {
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.component .pair {
+  margin-top: 10px;
+}
+.pages article.line a {
+  margin-right: auto;
+}
+.pages article.line b {
+  margin-right: 10px;
+}
+.pages textarea {
+  min-height: 90px;
+}
+.reportActions a {
+  font-weight: 550;
+  font-size: 13px;
+}
+.reports th {
+  background: var(--base);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 550;
+}
+.reports th,
+.reports td {
+  padding: 13px 10px;
+  white-space: nowrap;
+}
+.reports td {
+  font-size: 13px;
+}
+.reports td:first-child {
+  font-weight: 600;
+}
+.reports form {
+  align-items: end;
+  justify-content: start;
+  gap: 16px;
+}
+.reports form label {
+  flex: 1;
+  min-width: 145px;
+}
+.reports .scroll {
+  margin-bottom: 14px;
+}
+.reports meter {
+  width: 25%;
+}
+.publicStatus {
+  max-width: 840px;
+  padding-top: 42px;
+  margin: auto;
+}
+.publicStatus .wordmark {
+  width: max-content;
+  margin-bottom: 26px;
+}
+.publicStatus h1 {
+  margin: 0 0 18px;
+}
+.publicStatus article {
+  padding: 26px;
+}
+.publicStatus .pill {
+  margin-left: auto;
+}
+.publicStatus .record .line span:last-child {
+  min-width: 115px;
+  text-align: right;
+  font-size: 13px;
+}
+.publicStatus meter {
+  width: 100%;
+  height: 12px;
+  margin: 8px 0;
+}
+meter::-webkit-meter-bar {
+  background: var(--soft);
+  border: none;
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--plot);
+}
+.healthBanner {
+  padding: 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.publicStatus h2 {
+  margin: 0 auto 0 0;
+}
+.publicStatus article > h2 {
+  margin-bottom: 18px;
+}
+.confirmation {
+  max-width: 420px;
+  padding: 26px;
+}
+.confirmation > svg {
+  color: var(--danger);
+  width: 25px;
+  height: 25px;
+}
+.confirmation h2 {
+  margin-top: 12px;
+  font-size: 20px;
+}
+.confirmation p {
+  color: var(--sub);
+  margin: 10px 0 24px;
+}
+.confirmation form {
+  justify-content: flex-end;
+}
+.confirmation .dangerBtn {
+  background: #b52b40;
+  color: white;
+  border-color: transparent;
+}
+.confirmation::backdrop {
+  background: #06182488;
+  backdrop-filter: blur(3px);
+}
+[data-sonner-toast][data-styled="true"] {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border-color: var(--edge) !important;
+}
+[data-sonner-toast][data-type="success"] svg {
+  color: var(--positive);
+}
+[data-sonner-toast][data-type="error"] svg,
+[role="alert"] {
+  color: var(--danger);
+}
+.problem {
+  align-items: center;
+  gap: 12px;
+  padding: 32px;
+  margin: 22px 0;
+  text-align: center;
+}
+.problem h2 {
+  color: var(--ink);
+}
+.skeleton {
+  margin: 28px auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  max-width: 1120px;
+}
+.skeleton i {
+  background: var(--soft);
+  height: 106px;
+  border-radius: 14px;
+  animation: pulseLoad 1.2s ease-in-out infinite alternate;
+}
+.skeleton i:last-child {
+  grid-column: 1/-1;
+  height: 225px;
+}
+@keyframes pulseLoad {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton i {
+    animation: none;
+  }
+  *,
+  *:before,
+  *:after {
+    transition-duration: 0s !important;
+  }
+}
+@media (max-width: 790px) {
+  .workspace article,
+  .publicStatus article {
+    padding: 17px;
+  }
+  .workspace > .pair {
+    gap: 12px;
+  }
+  .snapshot {
+    gap: 6px;
+  }
+  .snapshot > div {
+    padding: 10px;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .snapshot svg {
+    display: none;
+  }
+  .snapshot strong {
+    font-size: 17px;
+  }
+  .workspace .record {
+    gap: 8px;
+  }
+  .reports meter {
+    display: none;
+  }
+  .workspace .line > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .reportActions {
+    margin-bottom: 16px;
+  }
+  .publicStatus .record .line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .publicStatus .record .line span:last-child {
+    grid-column: 1/-1;
+    text-align: left;
+  }
+  .publicStatus h2 {
+    width: 100%;
+  }
+  .pages .line a {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+@media print {
+  .reports .reportActions {
+    display: none;
+  }
+  .reports th,
+  .reports td {
+    white-space: normal;
+    padding: 4px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 620px) {
+  .reports .reportActions {
+    justify-content: flex-start;
+  }
+  .workspace.reports form.line {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .workspace.reports form.line label {
+    min-width: 0;
+  }
+  .reports form.line button {
+    grid-column: 1/-1;
+  }
+  .workspace .snapshot strong {
+    font-size: 15px;
+  }
+}

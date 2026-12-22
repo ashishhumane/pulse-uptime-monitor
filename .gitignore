@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.sqlite*
+.env
+*.log
+/apps/backend/src/generated/prisma/
+.env.production
+.env.production.*
+!.env.production.example
+/deploy/tls/
+/.release-test/
+*.pem
+*.key

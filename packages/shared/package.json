@@ -1,0 +1,12 @@
+{
+  "name": "@pulse/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./monitor": "./src/monitor.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

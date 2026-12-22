@@ -1,0 +1,3 @@
+ALTER TABLE probes ADD INDEX monitor_metrics(mid,ts,id,ok,ms), DROP INDEX mid;
+ANALYZE TABLE probes;
+EXPLAIN ANALYZE SELECT AVG(ok)*100 FROM probes WHERE mid=1 AND ts>=UNIX_TIMESTAMP()*1000-86400000;

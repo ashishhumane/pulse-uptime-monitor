@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Alert {
+  last_error String? @db.VarChar(100)
+  id         BigInt   @id @default(autoincrement())
+  mid        Int?
+  event_name String?  @db.VarChar(40)
+  detail     String?  @db.VarChar(100)
+  ts         BigInt?
+  attempts   Int?     @default(0)
+  next_try   BigInt?  @default(0)
+  sent       BigInt?
+  channel    String?  @default("Email") @db.VarChar(20)
+  monitors   Monitor? @relation(fields: [mid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "alerts_ibfk_1")
+
+  @@index([mid, channel, sent, id], map: "alert_delivery_order")
+  @@index([sent, next_try], map: "sent")
+  @@map("alerts")
+}
+
+model Billing {
+  uid      Int      @id
+  customer String?  @unique(map: "customer") @db.VarChar(128)
+  active   Boolean? @default(false)
+  checked  BigInt?  @default(0)
+
+  @@map("billing")
+}
+
+model Heartbeat {
+  mid       Int     @id
+  token     String? @unique(map: "token") @db.Char(64)
+  last_seen BigInt?
+  monitors  Monitor @relation(fields: [mid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "heartbeats_ibfk_1")
+
+  @@map("heartbeats")
+}
+
+model Incident {
+  id           Int      @id @default(autoincrement())
+  mid          Int?
+  opened       BigInt?
+  closed       BigInt?
+  manual       Boolean? @default(false)
+  title        String?  @default("") @db.VarChar(120)
+  severity     String?  @default("Major") @db.VarChar(16)
+  assignee     String?  @default("") @db.VarChar(100)
+  cause        String?  @default("") @db.VarChar(1000)
+  acknowledged BigInt?
+  monitors     Monitor? @relation(fields: [mid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "incidents_ibfk_1")
+  notes        Note[]
+
+  @@index([mid, opened], map: "incident_history")
+  @@map("incidents")
+}
+
+model MailJob {
+  id           BigInt      @id @default(autoincrement())
+  uid          Int?
+  page_id      Int?
+  mid          Int?
+  topic        String?     @db.VarChar(50)
+  ts           BigInt?
+  attempts     Int?        @default(0)
+  next_try     BigInt?     @default(0)
+  status_pages StatusPage? @relation(fields: [page_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mail_jobs_ibfk_1")
+  monitors     Monitor?    @relation(fields: [mid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mail_jobs_ibfk_2")
+
+  @@index([mid], map: "mid")
+  @@index([next_try], map: "next_try")
+  @@index([page_id], map: "page_id")
+  @@map("mail_jobs")
+}
+
+model Monitor {
+  id          Int        @id @default(autoincrement())
+  url         String?    @db.VarChar(700)
+  period      Int?
+  due         BigInt?
+  status      String?    @default("Pending") @db.VarChar(10)
+  failures    Int?       @default(0)
+  paused      Boolean?   @default(false)
+  ownerId     Int?       @map("owner_id")
+  settings    Json?
+  cert_expiry BigInt?
+  cert_warn   Boolean?   @default(false)
+  cursor_no   Int?       @default(0) @db.UnsignedInt
+  last_manual BigInt?    @default(0)
+  /// MySQL computes this stored column. See baseline migration SQL.
+  check_key   String?    @default(dbgenerated()) @db.VarChar(30)
+  alerts      Alert[]
+  heartbeats  Heartbeat?
+  incidents   Incident[]
+  mail_jobs   MailJob[]
+  users       User?      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "monitors_ibfk_1")
+  probes      Probe[]
+
+  @@unique([ownerId, url, check_key], map: "owner_target")
+  @@index([paused, due], map: "paused")
+  @@map("monitors")
+}
+
+model Note {
+  id        BigInt    @id @default(autoincrement())
+  incident  Int?
+  ts        BigInt?
+  message   String?   @db.VarChar(1500)
+  incidents Incident? @relation(fields: [incident], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notes_ibfk_1")
+
+  @@index([incident], map: "incident")
+  @@map("notes")
+}
+
+model PendingSignup {
+  email         String  @id @db.VarChar(254)
+  challenge     String? @unique(map: "challenge") @db.Char(36)
+  proof         String? @db.Char(64)
+  password_hash String? @db.VarChar(200)
+  expires       BigInt?
+  attempts      Int?    @default(0)
+
+  @@map("pending_signup")
+}
+
+model Preference {
+  uid       Int     @id
+  sla       Float?  @default(99.9)
+  frequency String? @db.VarChar(16)
+  due       BigInt?
+
+  @@index([due], map: "due")
+  @@map("preferences")
+}
+
+model Probe {
+  id       BigInt   @id @default(autoincrement())
+  mid      Int?
+  ts       BigInt?
+  ok       Boolean?
+  ms       Int?
+  detail   String?  @db.VarChar(100)
+  region   String?  @default("local") @db.VarChar(30)
+  monitors Monitor? @relation(fields: [mid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "probes_ibfk_1")
+
+  @@index([mid, ts], map: "mid")
+  @@index([ts], map: "probe_expiry")
+  @@map("probes")
+}
+
+model ResetCode {
+  uid      Int     @id
+  proof    String? @db.Char(64)
+  expires  BigInt?
+  attempts Int?    @default(0)
+  users    User    @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reset_codes_ibfk_1")
+
+  @@map("reset_codes")
+}
+
+model Session {
+  token   String  @id @db.Char(64)
+  uid     Int
+  expires BigInt?
+  device  String? @default("") @db.VarChar(200)
+  users   User    @relation(fields: [uid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "sessions_ibfk_1")
+
+  @@index([expires], map: "expires")
+  @@index([uid], map: "uid")
+  @@map("sessions")
+}
+
+model StatusPage {
+  id            Int            @id @default(autoincrement())
+  uid           Int
+  slug          String?        @unique(map: "slug") @db.VarChar(70)
+  published     Boolean?       @default(false)
+  config        Json?
+  mail_jobs     MailJob[]
+  subscriptions Subscription[]
+
+  @@index([uid], map: "uid")
+  @@map("status_pages")
+}
+
+model Subscription {
+  page_id      Int
+  uid          Int
+  status_pages StatusPage @relation(fields: [page_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "subscriptions_ibfk_1")
+
+  @@id([page_id, uid])
+  @@map("subscriptions")
+}
+
+model User {
+  id            Int        @id @default(autoincrement())
+  email         String     @unique(map: "email") @db.VarChar(254)
+  password_hash String?    @db.VarChar(200)
+  google_id     String?    @unique(map: "google_id") @db.VarChar(255)
+  display_name  String?    @default("") @db.VarChar(64)
+  monitors      Monitor[]
+  reset_codes   ResetCode?
+  sessions      Session[]
+
+  @@map("users")
+}

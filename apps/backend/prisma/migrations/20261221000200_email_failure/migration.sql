@@ -1,0 +1,1 @@
+ALTER TABLE alerts ADD COLUMN last_error VARCHAR(100) NULL;

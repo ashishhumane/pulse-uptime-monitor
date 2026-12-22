@@ -1,0 +1,55 @@
+networks:
+  default:
+    internal: true
+x-node: &node
+  image: pulse-local/backend:check
+  volumes: [".:/srv/pulse/benchmarks:ro"]
+  environment: &env
+    NODE_ENV: test
+    LOG_LEVEL: warn
+    MYSQL_HOST: mysql
+    MYSQL_PORT: "3306"
+    MYSQL_PASSWORD: fixture
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    PUBLIC_ORIGIN: http://api:3100
+    API_BIND: 0.0.0.0
+    OTP_SECRET: isolated-benchmark-test-only-key-123456
+    SMTP_HOST: mail
+    SMTP_PORT: "1025"
+    SMTP_FROM: pulse@example.test
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: uptime
+      MYSQL_USER: uptime
+      MYSQL_PASSWORD: fixture
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD","mysql","-h127.0.0.1","-uuptime","-pfixture","uptime","-e","SELECT 1"]
+      interval: 3s
+      retries: 60
+  redis:
+    image: redis:7-alpine
+  mail:
+    image: axllent/mailpit:v1.24
+  migrate:
+    image: pulse-local/migrate:check
+    environment: *env
+    depends_on:
+      mysql: {condition: service_healthy}
+  api:
+    <<: *node
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+  delivery:
+    <<: *node
+    command: ["node","--import","tsx","apps/backend/src/workers/notification.worker.ts"]
+    depends_on: [api, mail]
+  k6:
+    image: grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e
+    profiles: [load]
+    volumes: [".:/scripts:ro"]
+

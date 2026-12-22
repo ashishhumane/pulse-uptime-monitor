@@ -1,0 +1,50 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "jobs": "tsx src/jobs.ts",
+    "test:load": "tsx tests/integration/load.ts",
+    "test:production": "tsx tests/integration/production.ts",
+    "dev": "tsx src/server.ts",
+    "worker": "tsx src/workers/monitor.worker.ts",
+    "notifications": "tsx src/workers/notification.worker.ts",
+    "test": "tsx --test tests/unit/monitor.test.ts tests/unit/runtime.test.ts tests/unit/auth.test.ts tests/unit/production.test.ts tests/unit/security.test.ts",
+    "test:browser": "tsx tests/e2e/browser.ts",
+    "test:features": "tsx tests/integration/features.ts",
+    "test:smoke": "tsx tests/integration/smoke.ts",
+    "test:engine": "tsx tests/integration/engine.ts",
+    "test:analytics": "tsx tests/integration/analytics.ts",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:studio": "prisma studio",
+    "db:validate": "prisma validate"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@pulse/shared": "*",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5",
+    "@types/nodemailer": "^8.0.2",
+    "bullmq": "^6.9.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "ipaddr.js": "^2",
+    "nodemailer": "^10.6.8",
+    "pino": "^10.4.0",
+    "rate-limit-redis": "^6.0.2",
+    "stripe": "^23.4.0",
+    "tsx": "^4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1"
+  }
+}

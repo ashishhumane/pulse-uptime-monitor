@@ -1,0 +1,125 @@
+name: pulse-production
+x-db: &db
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: uptime
+  MYSQL_USER: uptime
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+x-env: &env
+  <<: *db
+  NODE_ENV: production
+  PUBLIC_ORIGIN: https://${DOMAIN:?Set DOMAIN}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+  OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET}
+  SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+  SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  RETENTION_DAYS: ${RETENTION_DAYS:-30}
+x-server: &server
+  image: ${IMAGE_PREFIX:-pulse-local}/backend:${IMAGE_TAG:-local}
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 160s
+  user: node
+  environment: *env
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+    restart: unless-stopped
+    environment:
+      <<: *db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -uuptime uptime -e "SELECT 1"']
+      interval: 5s
+      timeout: 4s
+      start_period: 90s
+      retries: 40
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh","-c",'exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDISCLI_AUTH"']
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: ${IMAGE_PREFIX:-pulse-local}/migrate:${IMAGE_TAG:-local}
+    build:
+      context: .
+      target: migrate
+    environment: *db
+    depends_on:
+      mysql:
+        condition: service_healthy
+  api:
+    <<: *server
+    build:
+      context: .
+      target: backend
+    environment:
+      <<: *env
+      API_BIND: 0.0.0.0
+      TRUST_PROXY: one-hop
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('node:http').get('http://127.0.0.1:3100/api/ready',{headers:{host:new URL(process.env.PUBLIC_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  monitor:
+    <<: *server
+    command: ["node","--import","tsx","apps/backend/src/workers/monitor.worker.ts"]
+  notifications:
+    <<: *server
+    command: ["node","--import","tsx","apps/backend/src/workers/notification.worker.ts"]
+  web:
+    image: ${IMAGE_PREFIX:-pulse-local}/web:${IMAGE_TAG:-local}
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$
+    ports:
+      - "${BIND_IP:-0.0.0.0}:80:80"
+      - "${BIND_IP:-0.0.0.0}:443:443"
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:-./deploy/tls}
+        target: /etc/pulse/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+volumes:
+  mysql:
+  redis:
